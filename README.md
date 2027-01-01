@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./public/pfm-tracker.jpeg" alt="PFM Tracker logo" width="84" style="border-radius:16px;" />
+<img src="/public/pfm-tracker.jpeg" alt="PFM Tracker logo" width="84" style="border-radius:16px;" />
 
 # PFM Tracker
 
