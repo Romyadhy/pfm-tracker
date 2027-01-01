@@ -1,5 +1,21 @@
-import Link from 'next/link';
 import { createClient } from '../utils/supabase/server';
+import TransactionView, {
+  type Category,
+  type Transaction,
+} from './transactions/transaction-view';
+
+const DEFAULT_CATEGORIES = [
+  'Makanan & Minuman',
+  'Transport',
+  'Belanja',
+  'Kesehatan',
+  'Hiburan',
+  'Tagihan & Utilitas',
+  'Pendidikan',
+  'Gaji',
+  'Bisnis',
+  'Lainnya',
+];
 
 interface TransactionRecord {
   id: number;
@@ -15,7 +31,26 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  // ponytail: query transactions with category join scoped to user
+  let { data: categories } = await supabase
+    .from('categories')
+    .select('id, name')
+    .eq('user_id', user?.id)
+    .order('name');
+
+  // lazy seed default categories for new users (runs once)
+  if (user && (!categories || categories.length === 0)) {
+    await supabase.from('categories').insert(
+      DEFAULT_CATEGORIES.map((name) => ({ name, user_id: user.id }))
+    );
+    const { data: seeded } = await supabase
+      .from('categories')
+      .select('id, name')
+      .eq('user_id', user.id)
+      .order('name');
+    categories = seeded;
+  }
+
+  // query transactions with category join scoped to user
   const { data: rawTransactions } = await supabase
     .from('transactions')
     .select(`
@@ -31,30 +66,40 @@ export default async function DashboardPage() {
     .order('created_at', { ascending: false });
 
   const transactions = (rawTransactions || []) as TransactionRecord[];
+  const normalizedTransactions: Transaction[] = transactions.map((t) => ({
+    id: t.id,
+    amount: t.amount,
+    type: t.type,
+    category_id: t.category_id,
+    note: t.note,
+    created_at: t.created_at,
+    categories: Array.isArray(t.categories) ? t.categories[0] : t.categories,
+  }));
 
   const income = transactions
     .filter((t) => t.type === 'pemasukan')
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
   const expense = transactions
-    .filter((t) => t.type?.startsWith('pengeluaran'))
+    .filter((t) => t.type === 'pengeluaran')
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
   const totalBalance = income - expense;
 
-  // ponytail: calculate last 7 days expense breakdown
+  // calculate last 7 days expense breakdown using local YYYY-MM-DD dates
+  const toLocalDateStr = (d: Date) => d.toLocaleDateString('en-CA');
   const today = new Date();
-  const todayStr = today.toISOString().split('T')[0];
+  const todayStr = toLocalDateStr(today);
 
   const last7Days = Array.from({ length: 7 }).map((_, index) => {
     const d = new Date();
     d.setDate(today.getDate() - (6 - index));
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = toLocalDateStr(d);
     const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
     const dayNumber = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 
     const total = transactions
-      .filter((t) => t.type === 'pengeluaran' && t.created_at?.startsWith(dateStr))
+      .filter((t) => t.type === 'pengeluaran' && t.created_at && toLocalDateStr(new Date(t.created_at)) === dateStr)
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     return {
@@ -89,30 +134,14 @@ export default async function DashboardPage() {
     .sort((a, b) => b.total - a.total);
 
   return (
-    <div className="space-y-8">
-      {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-800/80">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-zinc-100 tracking-tight">Dashboard Overview</h2>
-          <p className="text-sm text-zinc-400 mt-1">
-            Selamat datang kembali, <span className="font-semibold text-zinc-200">{user?.email}</span>
-          </p>
-        </div>
-        <div>
-          <Link
-            href="/dashboard/transactions"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition active:scale-[0.99]"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Kelola Transaksi
-          </Link>
-        </div>
-      </div>
-
-      {/* Metric Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+    <TransactionView
+      transactions={normalizedTransactions}
+      categories={(categories || []) as Category[]}
+      userEmail={user?.email}
+    >
+      <div id="ringkasan" className="space-y-6 scroll-mt-6">
+        {/* Metric Stat Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {/* Total Saldo */}
         <div className="bg-zinc-900 border border-zinc-800/90 rounded-2xl p-6 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-zinc-400">
@@ -298,6 +327,7 @@ export default async function DashboardPage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </TransactionView>
   );
 }

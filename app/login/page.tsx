@@ -1,17 +1,25 @@
+import Image from "next/image";
+import Link from "next/link";
 import { login, signup } from "./actions";
 
 export default async function LoginPage(props: {
-  searchParams: Promise<{ message: string }>;
+  searchParams: Promise<{ message?: string; type?: string }>;
 }) {
   const searchParams = await props.searchParams;
+  const isSuccess = searchParams?.type === "success";
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-zinc-950 px-4 text-zinc-100">
       <div className="w-full max-w-md space-y-8 rounded-2xl bg-zinc-900 p-8 shadow-2xl border border-zinc-800">
         <div className="text-center">
-          <div className="mx-auto w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-white text-xl mb-4 shadow-lg shadow-indigo-600/30">
-            P
-          </div>
+          <Image
+            src="/pfm-tracker.jpeg"
+            alt="PFM Tracker logo"
+            width={48}
+            height={48}
+            priority
+            className="mx-auto w-12 h-12 rounded-xl object-cover mb-4 shadow-lg shadow-indigo-600/30"
+          />
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-100">
             PFM Tracker
           </h2>
@@ -35,9 +43,17 @@ export default async function LoginPage(props: {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-indigo-400 hover:text-indigo-300 transition"
+                >
+                  Lupa password?
+                </Link>
+              </div>
               <input
                 name="password"
                 type="password"
@@ -49,7 +65,13 @@ export default async function LoginPage(props: {
           </div>
 
           {searchParams?.message && (
-            <div className="text-xs sm:text-sm font-medium text-rose-400 bg-rose-500/10 p-3.5 rounded-xl border border-rose-500/20">
+            <div
+              className={`text-xs sm:text-sm font-medium p-3.5 rounded-xl border ${
+                isSuccess
+                  ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+                  : "text-rose-400 bg-rose-500/10 border-rose-500/20"
+              }`}
+            >
               {searchParams.message}
             </div>
           )}

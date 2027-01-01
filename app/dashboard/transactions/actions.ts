@@ -5,27 +5,6 @@ import { createClient } from '../../utils/supabase/server'
 
 export type ActionResult = { error: string } | { success: true }
 
-// ponytail: default categories seeded once per new user
-const DEFAULT_CATEGORIES = [
-  'Makanan & Minuman',
-  'Transport',
-  'Belanja',
-  'Kesehatan',
-  'Hiburan',
-  'Tagihan & Utilitas',
-  'Pendidikan',
-  'Gaji',
-  'Bisnis',
-  'Lainnya',
-]
-
-export async function seedDefaultCategories(userId: string) {
-  const supabase = await createClient()
-  await supabase.from('categories').insert(
-    DEFAULT_CATEGORIES.map((name) => ({ name, user_id: userId }))
-  )
-}
-
 // ── Transaction Actions ───────────────────────────────────
 
 export async function addTransaction(
@@ -43,6 +22,7 @@ export async function addTransaction(
   const date = formData.get('date') as string
 
   // ponytail: plain if-checks, no Zod needed
+  if (type !== 'pemasukan' && type !== 'pengeluaran') return { error: 'Jenis transaksi tidak valid' }
   if (!date) return { error: 'Tanggal transaksi wajib diisi' }
   if (!amount || Number(amount) <= 0) return { error: 'Nominal harus lebih dari 0' }
   if (!category_id || isNaN(Number(category_id))) return { error: 'Pilih kategori terlebih dahulu' }
@@ -58,7 +38,6 @@ export async function addTransaction(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
   revalidatePath('/dashboard')
   return { success: true }
 }
@@ -78,6 +57,7 @@ export async function updateTransaction(
   const note = formData.get('note') as string
   const date = formData.get('date') as string
 
+  if (type !== 'pemasukan' && type !== 'pengeluaran') return { error: 'Jenis transaksi tidak valid' }
   if (!date) return { error: 'Tanggal transaksi wajib diisi' }
   if (!amount || Number(amount) <= 0) return { error: 'Nominal harus lebih dari 0' }
   if (!category_id || isNaN(Number(category_id))) return { error: 'Pilih kategori terlebih dahulu' }
@@ -97,7 +77,6 @@ export async function updateTransaction(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
   revalidatePath('/dashboard')
   return { success: true }
 }
@@ -121,7 +100,30 @@ export async function deleteTransaction(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard')
+  return { success: true }
+}
+
+export async function resetAllTransactions(
+  _prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Sesi tidak valid, silakan login ulang' }
+
+  const confirmText = (formData.get('confirmText') as string)?.trim()
+  if (confirmText !== 'RESET') {
+    return { error: 'Ketik RESET dengan benar untuk mengonfirmasi' }
+  }
+
+  const { error } = await supabase
+    .from('transactions')
+    .delete()
+    .eq('user_id', user.id)
+
+  if (error) return { error: error.message }
+
   revalidatePath('/dashboard')
   return { success: true }
 }
@@ -156,7 +158,7 @@ export async function addCategory(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard')
   return { success: true }
 }
 
@@ -192,7 +194,7 @@ export async function updateCategory(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard')
   return { success: true }
 }
 
@@ -225,6 +227,6 @@ export async function deleteCategory(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard')
   return { success: true }
 }

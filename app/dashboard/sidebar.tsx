@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { logout } from './actions';
 
 interface SidebarProps {
@@ -10,14 +10,31 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ userEmail }: SidebarProps) {
-  const pathname = usePathname();
+  const [activeSection, setActiveSection] = useState<'ringkasan' | 'transaksi'>('ringkasan');
   const [isOpen, setIsOpen] = useState(false);
 
-  // ponytail: define simple nav items with matching paths
-  const navItems = [
+  useEffect(() => {
+    const syncHash = () => {
+      setActiveSection(window.location.hash === '#transaksi' ? 'transaksi' : 'ringkasan');
+    };
+    const id = requestAnimationFrame(syncHash);
+    window.addEventListener('hashchange', syncHash);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('hashchange', syncHash);
+    };
+  }, []);
+
+  const navItems: Array<{
+    id: 'ringkasan' | 'transaksi';
+    name: string;
+    href: string;
+    icon: React.ReactNode;
+  }> = [
     {
-      name: 'Dashboard',
-      href: '/dashboard',
+      id: 'ringkasan',
+      name: 'Ringkasan',
+      href: '/dashboard#ringkasan',
       icon: (
         <svg className="w-5 h-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -25,8 +42,9 @@ export default function Sidebar({ userEmail }: SidebarProps) {
       ),
     },
     {
+      id: 'transaksi',
       name: 'Transaksi',
-      href: '/dashboard/transactions',
+      href: '/dashboard#transaksi',
       icon: (
         <svg className="w-5 h-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -40,9 +58,14 @@ export default function Sidebar({ userEmail }: SidebarProps) {
       {/* Mobile Top Bar */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-zinc-900 border-b border-zinc-800 sticky top-0 z-30">
         <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white text-sm">
-            P
-          </div>
+          <Image
+            src="/pfm-tracker.jpeg"
+            alt="PFM Tracker logo"
+            width={32}
+            height={32}
+            priority
+            className="w-8 h-8 rounded-lg object-cover"
+          />
           <span className="font-bold text-zinc-100 text-lg tracking-tight">PFM Tracker</span>
         </div>
         <button
@@ -76,9 +99,14 @@ export default function Sidebar({ userEmail }: SidebarProps) {
       >
         {/* Brand Header */}
         <div className="h-16 flex items-center px-6 border-b border-zinc-800/80">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white text-sm mr-3 shadow-md shadow-indigo-600/20">
-            P
-          </div>
+          <Image
+            src="/pfm-tracker.jpeg"
+            alt="PFM Tracker logo"
+            width={32}
+            height={32}
+            priority
+            className="w-8 h-8 rounded-lg object-cover mr-3 shadow-md shadow-indigo-600/20"
+          />
           <div>
             <h1 className="text-base font-bold text-zinc-100 tracking-tight">PFM Tracker</h1>
             <p className="text-[11px] text-zinc-400 leading-none">Financial Management</p>
@@ -88,12 +116,15 @@ export default function Sidebar({ userEmail }: SidebarProps) {
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = activeSection === item.id;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  setActiveSection(item.id);
+                  setIsOpen(false);
+                }}
                 className={`flex items-center px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-zinc-800 text-indigo-400 font-semibold border-l-2 border-indigo-500 shadow-sm'
