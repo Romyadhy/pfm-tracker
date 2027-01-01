@@ -157,5 +157,4 @@ scripts/check-security.mjs   # Lightweight security self-check
 Interested in improving PFM Tracker? Please read [CONTRIBUTE.md](./CONTRIBUTE.md) for the workflow, guidelines, and pull request checklist.
 
 ## License
-
-This project is open source. Add your preferred license file (for example, MIT) before public distribution.
+[MIT LICENCE](./LICENSE)
